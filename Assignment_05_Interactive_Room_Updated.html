@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Assignment 05 | Interactive Interior Design</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; overflow: hidden; font-family: Tahoma, Arial, sans-serif; }
+  canvas { display: block; }
+  .panel {
+    position: fixed; z-index: 10; top: 14px; right: 14px;
+    direction: rtl; width: min(300px, calc(100vw - 28px));
+    background: #ffffffed; color: #263b3b; padding: 13px;
+    border-radius: 14px; box-shadow: 0 8px 24px #0003;
+    display: grid; gap: 9px; font-size: 14px;
+  }
+  .panel strong { font-size: 16px; }
+  .buttons { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+  button {
+    border: 0; padding: 10px 8px; border-radius: 9px; cursor: pointer;
+    background: #6b4f3a; color: white; font: inherit; font-size: 13px;
+  }
+  button:active { transform: scale(.98); }
+  #status { min-height: 18px; line-height: 1.4; color: #394b4b; font-size: 12px; }
+  .hint { font-size: 11px; color: #687575; line-height: 1.4; }
+  @media (max-width: 600px) {
+    .panel { top: 8px; right: 8px; width: 205px; padding: 9px; gap: 6px; font-size: 12px; }
+    .panel strong { font-size: 13px; }
+    button { padding: 8px 5px; font-size: 11px; }
+    .hint { display: none; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div class="panel">
+  <strong>Assignment 05 | Interactive Interior Design</strong>
+  <div class="buttons">
+    <button id="redChair">Red Chair</button>
+    <button id="blueChair">Blue Chair</button>
+    <button id="layoutA">Layout A</button>
+    <button id="layoutB">Layout B</button>
+    <button id="beigeWall">Beige Wall</button>
+    <button id="greenWall">Green Wall</button>
+    <button id="resetRoom">Reset</button>
+    <button id="enterVR">Enter VR</button>
+    <button id="recenter" hidden>Recenter</button>
+    <button id="exitVR" hidden>Exit VR</button>
+  </div>
+  <div id="status">Normal view. Choose a design option.</div>
+  <div class="hint">Desktop: drag to rotate and scroll to zoom. Mobile VR: hold the phone horizontally.</div>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#dfe9ea");
+
+const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
+camera.position.set(9, 6.5, 10);
+camera.lookAt(0, 1.4, 0);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.4, 0);
+controls.enableDamping = true;
+controls.minDistance = 5;
+controls.maxDistance = 20;
+controls.maxPolarAngle = Math.PI / 2.1;
+controls.minAzimuthAngle = 0;
+controls.maxAzimuthAngle = Math.PI / 2;
+
+const mat = (color, roughness = 0.8) =>
+  new THREE.MeshStandardMaterial({ color, roughness });
+
+function add(geometry, material, x, y, z, parent = scene) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+const box = (w, h, d, m, x, y, z, parent = scene) =>
+  add(new THREE.BoxGeometry(w, h, d), m, x, y, z, parent);
+const cyl = (r1, r2, h, m, x, y, z, parent = scene) =>
+  add(new THREE.CylinderGeometry(r1, r2, h, 32), m, x, y, z, parent);
+
+// Materials
+const wall = mat("#e6d9c8");
+const sofa = mat("#5f7f73");
+const wood = mat("#8a5a3a", 0.6);
+const white = mat("#f7f3ec");
+const gold = mat("#c79a4b", 0.4);
+const green = mat("#3f7d4a");
+const chairMaterial = mat("#C62828", 0.65);
+
+// Floor and walls
+box(8, 0.1, 8, mat("#6e4930"), 0, -0.1, 0);
+const planks = [mat("#b98a5e", 0.6), mat("#ad7e54", 0.6), mat("#c2946a", 0.6)];
+for (let i = 0; i < 16; i++) {
+  box(0.48, 0.05, 8, planks[i % 3], -3.75 + i * 0.5, -0.025, 0);
+}
+const backWall = box(8.2, 4.5, 0.2, wall, -0.1, 2.25, -4.1);
+box(0.2, 4.5, 8, wall, -4.1, 2.25, 0);
+box(8, 0.2, 0.06, white, 0, 0.1, -3.97);
+box(0.06, 0.2, 8, white, -3.97, 0.1, 0);
+
+// Rug
+cyl(2.1, 2.1, 0.03, mat("#efe5d5", 1), 0.4, 0.02, -0.6);
+cyl(1.8, 1.8, 0.03, mat("#d4b99a", 1), 0.4, 0.03, -0.6);
+
+// Sofa
+box(3.6, 0.4, 1.3, sofa, 0.4, 0.4, -3);
+box(3.6, 1.1, 0.35, sofa, 0.4, 0.95, -3.55);
+box(0.35, 0.85, 1.3, sofa, -1.5, 0.62, -3);
+box(0.35, 0.85, 1.3, sofa, 2.3, 0.62, -3);
+for (const x of [-0.45, 1.25]) box(1.62, 0.22, 1.05, sofa, x, 0.71, -2.88);
+for (const [x, m] of [[-0.95, gold], [1.75, white]]) {
+  const pillow = box(0.6, 0.6, 0.18, m, x, 1.1, -3.2);
+  pillow.rotation.x = -0.25;
+}
+for (const x of [-1.4, 2.2])
+  for (const z of [-3.5, -2.5]) cyl(0.05, 0.04, 0.2, wood, x, 0.1, z);
+
+// Interactive accent chair (separate entity/group)
+const chair = new THREE.Group();
+scene.add(chair);
+box(1.0, 0.14, 0.95, chairMaterial, 0, 0.58, 0, chair);
+box(1.0, 1.0, 0.14, chairMaterial, 0, 1.12, -0.40, chair);
+box(0.14, 0.72, 0.95, chairMaterial, -0.43, 0.91, 0, chair);
+box(0.14, 0.72, 0.95, chairMaterial, 0.43, 0.91, 0, chair);
+const chairLegMat = mat("#5b4030", 0.7);
+for (const x of [-0.39, 0.39]) {
+  for (const z of [-0.34, 0.34]) {
+    box(0.09, 0.55, 0.09, chairLegMat, x, 0.28, z, chair);
+  }
+}
+chair.position.set(-2.0, 0, -0.65);
+chair.rotation.y = 0.12;
+
+// Coffee table
+cyl(0.85, 0.85, 0.09, wood, 0.4, 0.65, -0.6);
+for (let i = 0; i < 3; i++) {
+  const a = (i / 3) * Math.PI * 2;
+  cyl(0.05, 0.04, 0.6, wood, 0.4 + Math.cos(a) * 0.55, 0.32, -0.6 + Math.sin(a) * 0.55);
+}
+box(0.5, 0.06, 0.35, gold, 0.2, 0.73, -0.45);
+box(0.42, 0.06, 0.3, white, 0.2, 0.79, -0.45);
+cyl(0.09, 0.07, 0.16, white, 0.8, 0.78, -0.75);
+
+// Wall art
+[["#c97b5a", -0.8], ["#5f7f73", 0.4], ["#d9b26a", 1.6]].forEach(([c, x]) => {
+  box(0.95, 1.25, 0.06, wood, x, 2.8, -3.96);
+  box(0.83, 1.13, 0.04, white, x, 2.8, -3.93);
+  const art = cyl(0.27, 0.27, 0.03, mat(c), x, 2.85, -3.9);
+  art.rotation.x = Math.PI / 2;
+});
+
+// Window and curtains
+const glass = new THREE.MeshBasicMaterial({ color: "#bfe6fb" });
+box(0.08, 2.2, 2.4, white, -3.96, 2.5, -0.8);
+const pane = box(0.04, 2, 2.2, glass, -3.91, 2.5, -0.8);
+pane.castShadow = false;
+box(0.06, 2, 0.07, white, -3.88, 2.5, -0.8);
+box(0.06, 0.07, 2.2, white, -3.88, 2.5, -0.8);
+const rod = cyl(0.03, 0.03, 3.6, gold, -3.78, 3.85, -0.8);
+rod.rotation.x = Math.PI / 2;
+for (const start of [-2.45, 0.35])
+  for (let i = 0; i < 5; i++)
+    cyl(0.08, 0.1, 3.6, white, -3.78, 2.03, start + i * 0.13);
+
+// Bookcase
+box(0.06, 2.8, 1.6, wood, -3.92, 1.4, 2.6);
+for (const z of [1.8, 3.4]) box(0.6, 2.8, 0.07, wood, -3.65, 1.4, z);
+for (let s = 0; s < 5; s++) box(0.6, 0.07, 1.6, wood, -3.65, 0.05 + s * 0.68, 2.6);
+const bookColors = ["#b8573f", "#34596b", "#d9b26a", "#70866b", "#efe5d5"].map(c => mat(c));
+for (let s = 0; s < 4; s++)
+  for (let b = 0; b < 8; b++) {
+    const h = 0.36 + ((b * 7 + s * 3) % 5) * 0.035;
+    box(0.35, h, 0.1, bookColors[(b + s * 2) % 5], -3.6, 0.09 + s * 0.68 + h / 2, 1.96 + b * 0.125);
+  }
+
+// Floor lamp moved to the left side of the room
+cyl(0.28, 0.32, 0.06, gold, -2.75, 0.03, -2.85);
+cyl(0.03, 0.03, 2.2, gold, -2.75, 1.1, -2.85);
+const shadeMat = new THREE.MeshStandardMaterial({
+  color: "#fff0d0", emissive: "#ffb75e", emissiveIntensity: 0.1, side: THREE.DoubleSide
+});
+const shade = add(
+  new THREE.CylinderGeometry(0.28, 0.45, 0.55, 32, 1, true), shadeMat, -2.75, 2.3, -2.85
+);
+shade.castShadow = false;
+
+// Plant
+cyl(0.32, 0.23, 0.55, white, -3.1, 0.28, -3.2);
+cyl(0.29, 0.29, 0.03, mat("#4a3323"), -3.1, 0.56, -3.2);
+for (let i = 0; i < 11; i++) {
+  const a = i * 2.4, r = 0.12 + (i % 3) * 0.1;
+  const leaf = add(new THREE.SphereGeometry(0.2, 16, 12), green,
+    -3.1 + Math.cos(a) * r, 0.95 + i * 0.08, -3.2 + Math.sin(a) * r);
+  leaf.scale.set(0.5, 1.6, 0.25);
+  leaf.rotation.set(Math.sin(a) * 0.6, a, -Math.cos(a) * 0.6);
+}
+
+// Lighting
+const ambient = new THREE.HemisphereLight("#ffffff", "#b08a68", 1.6);
+const sun = new THREE.DirectionalLight("#fff1da", 2.2);
+sun.position.set(6, 9, 7);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.normalBias = 0.03;
+Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
+const lamp = new THREE.PointLight("#ffb866", 0, 12);
+lamp.position.set(-2.75, 2.2, -2.85);
+scene.add(ambient, sun, lamp);
+
+// Design interactions
+const status = document.getElementById("status");
+const defaultWall = "#e6d9c8";
+const defaultChair = "#C62828";
+const layoutA = new THREE.Vector3(-2.0, 0, -0.65);
+const layoutB = new THREE.Vector3(-0.9, 0, -0.65);
+
+function setChairColor(color) {
+  chairMaterial.color.set(color);
+  status.textContent = color === "#1565C0" ? "Blue chair selected." : "Red chair selected.";
+}
+function setLayout(which) {
+  chair.position.copy(which === "A" ? layoutA : layoutB);
+  status.textContent = `Layout ${which} selected.`;
+}
+function setWall(color) {
+  wall.color.set(color);
+  status.textContent = color === "#A8BBA2" ? "Green back wall selected." : "Beige back wall selected.";
+}
+function resetRoom() {
+  setChairColor(defaultChair);
+  setLayout("A");
+  setWall(defaultWall);
+  status.textContent = "Design reset to the original settings.";
+}
+document.getElementById("redChair").onclick = () => setChairColor("#C62828");
+document.getElementById("blueChair").onclick = () => setChairColor("#1565C0");
+document.getElementById("layoutA").onclick = () => setLayout("A");
+document.getElementById("layoutB").onclick = () => setLayout("B");
+document.getElementById("beigeWall").onclick = () => setWall("#e6d9c8");
+document.getElementById("greenWall").onclick = () => setWall("#A8BBA2");
+document.getElementById("resetRoom").onclick = resetRoom;
+
+// Day / night mode remains available from Assignment 04
+let night = false;
+const modeButton = document.createElement("button");
+modeButton.textContent = "🌙 Night mode";
+modeButton.style.width = "100%";
+document.querySelector(".panel .buttons").appendChild(modeButton);
+function applyMode() {
+  scene.background = new THREE.Color(night ? "#171b2b" : "#dfe9ea");
+  ambient.intensity = night ? 0.45 : 1.6;
+  sun.intensity = night ? 0.25 : 2.2;
+  sun.color.set(night ? "#8fa8ff" : "#fff1da");
+  lamp.intensity = night ? 28 : 0;
+  shadeMat.emissiveIntensity = night ? 1.3 : 0.1;
+  glass.color.set(night ? "#1c2b55" : "#bfe6fb");
+  modeButton.textContent = night ? "☀️ Day mode" : "🌙 Night mode";
+}
+modeButton.onclick = () => { night = !night; applyMode(); };
+applyMode();
+
+// Smartphone orientation + side-by-side stereo demonstration
+let vrActive = false;
+let orientationRaw = null;
+let orientationReference = null;
+let savedCameraQuaternion = null;
+const euler = new THREE.Euler();
+const deviceQuaternion = new THREE.Quaternion();
+const worldUp = new THREE.Vector3(0, 1, 0);
+const screenAxis = new THREE.Vector3(0, 0, 1);
+const cameraFix = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+const stereo = new THREE.StereoCamera();
+stereo.eyeSep = 0.064;
+stereo.aspect = 0.5;
+
+function onDeviceOrientation(event) {
+  if (event.alpha == null || event.beta == null || event.gamma == null) {
+    status.textContent = "Orientation sensor data is unavailable.";
+    return;
+  }
+  const rad = THREE.MathUtils.degToRad;
+  const screenAngle = screen.orientation?.angle ?? window.orientation ?? 0;
+  euler.set(rad(event.beta), rad(event.alpha), -rad(event.gamma), "YXZ");
+  orientationRaw = new THREE.Quaternion().setFromEuler(euler)
+    .multiply(cameraFix)
+    .multiply(new THREE.Quaternion().setFromAxisAngle(screenAxis, -rad(screenAngle)));
+  if (!orientationReference) {
+    orientationReference = orientationRaw.clone();
+    status.textContent = "Tracking active. Move the phone slowly.";
+  }
+  const relative = orientationReference.clone().invert().multiply(orientationRaw);
+  camera.quaternion.copy(savedCameraQuaternion).multiply(relative);
+  camera.updateMatrixWorld(true);
+}
+
+async function enterVR() {
+  if (!window.isSecureContext) {
+    status.textContent = "Use the published HTTPS link to enable phone sensors.";
+    return;
+  }
+  if (!("DeviceOrientationEvent" in window)) {
+    status.textContent = "Orientation sensor is unavailable on this device/browser.";
+    return;
+  }
+  try {
+    if (typeof DeviceOrientationEvent.requestPermission === "function") {
+      const permission = await DeviceOrientationEvent.requestPermission();
+      if (permission !== "granted") {
+        status.textContent = "Motion permission was not granted.";
+        return;
+      }
+    }
+  } catch (error) {
+    status.textContent = "Could not request motion permission.";
+    return;
+  }
+
+  savedCameraQuaternion = camera.quaternion.clone();
+  orientationReference = null;
+  orientationRaw = null;
+  vrActive = true;
+  controls.enabled = false;
+  document.getElementById("enterVR").hidden = true;
+  document.getElementById("exitVR").hidden = false;
+  document.getElementById("recenter").hidden = false;
+  status.textContent = "Waiting for sensor data. Hold the phone horizontally.";
+  window.addEventListener("deviceorientation", onDeviceOrientation, true);
+}
+
+function exitVR() {
+  vrActive = false;
+  window.removeEventListener("deviceorientation", onDeviceOrientation, true);
+  if (savedCameraQuaternion) camera.quaternion.copy(savedCameraQuaternion);
+  controls.enabled = true;
+  document.getElementById("enterVR").hidden = false;
+  document.getElementById("exitVR").hidden = true;
+  document.getElementById("recenter").hidden = true;
+  status.textContent = "Normal view restored.";
+}
+document.getElementById("enterVR").onclick = enterVR;
+document.getElementById("exitVR").onclick = exitVR;
+document.getElementById("recenter").onclick = () => {
+  if (orientationRaw) {
+    orientationReference = orientationRaw.clone();
+    status.textContent = "View recentered.";
+  } else {
+    status.textContent = "No orientation data received yet.";
+  }
+};
+
+// Resize and render
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+renderer.setAnimationLoop(() => {
+  if (!vrActive) controls.update();
+  if (vrActive) {
+    camera.updateMatrixWorld(true);
+    stereo.update(camera);
+    const width = renderer.domElement.width;
+    const height = renderer.domElement.height;
+    const half = Math.floor(width / 2);
+    renderer.setScissorTest(true);
+    renderer.setViewport(0, 0, half, height);
+    renderer.setScissor(0, 0, half, height);
+    renderer.render(scene, stereo.cameraL);
+    renderer.setViewport(half, 0, width - half, height);
+    renderer.setScissor(half, 0, width - half, height);
+    renderer.render(scene, stereo.cameraR);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, width, height);
+  } else {
+    renderer.render(scene, camera);
+  }
+});
+</script>
+</body>
+</html>
